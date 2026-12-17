@@ -69,464 +69,500 @@
            <div itemprop="articleBody">
              
   <h1>Source code for GSpreadPlus.gspreadplus</h1><div class="highlight"><pre>
-<span></span><span class="sd">&quot;&quot;&quot;</span>
+<span></span><span class="sd">"""</span>
 <span class="sd">GSpreadPlus: A GSpread Wrapper of a Google Sheets API Wrapper</span>
 <span class="sd">Description:</span>
 <span class="sd">This module provides a high-level interface for interacting with Google Sheets as a database</span>
 <span class="sd">Author: Joel Khor</span>
 <span class="sd">License: MIT License</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Literal</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">wraps</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">gspread</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.errors</span><span class="w"> </span><span class="kn">import</span> <span class="n">IdentificationError</span><span class="p">,</span> <span class="n">SetupError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.types</span><span class="w"> </span><span class="kn">import</span> <span class="n">SheetOrientation</span>
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="s1">&#39;Spreadclient&#39;</span><span class="p">,</span>
-<span class="p">)</span>
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"Spreadclient"</span><span class="p">,)</span>
+
 
 <span class="k">def</span><span class="w"> </span><span class="nf">requirements_exists</span><span class="p">(</span><span class="o">*</span><span class="n">requirements</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Decorator to check if object has requirements&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Decorator to check if object has requirements"""</span>
+
     <span class="k">def</span><span class="w"> </span><span class="nf">decorator</span><span class="p">(</span><span class="n">func</span><span class="p">):</span>
         <span class="nd">@wraps</span><span class="p">(</span><span class="n">func</span><span class="p">)</span>
         <span class="k">def</span><span class="w"> </span><span class="nf">wrapper</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
             <span class="k">nonlocal</span> <span class="n">requirements</span>
-            <span class="k">if</span> <span class="n">requirements</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s1">&#39;*&#39;</span><span class="p">:</span>
-                <span class="n">requirements</span> <span class="o">=</span> <span class="p">[</span><span class="s1">&#39;client&#39;</span><span class="p">,</span><span class="s1">&#39;document&#39;</span><span class="p">,</span><span class="s1">&#39;sheet&#39;</span><span class="p">]</span>
-            <span class="k">if</span> <span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">client</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s1">&#39;client&#39;</span> <span class="ow">in</span> <span class="n">requirements</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">SetupError</span><span class="p">(</span><span class="s2">&quot;Client has not been initialised&quot;</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">document</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s1">&#39;document&#39;</span> <span class="ow">in</span> <span class="n">requirements</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">SetupError</span><span class="p">(</span><span class="s2">&quot;Document has not been connected&quot;</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">sheet</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s1">&#39;sheet&#39;</span> <span class="ow">in</span> <span class="n">requirements</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">SetupError</span><span class="p">(</span><span class="s2">&quot;Sheet within document has not been connected&quot;</span><span class="p">)</span>
-            <span class="k">return</span> <span class="n">func</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">requirements</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"*"</span><span class="p">:</span>
+                <span class="n">requirements</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"client"</span><span class="p">,</span> <span class="s2">"document"</span><span class="p">,</span> <span class="s2">"sheet"</span><span class="p">]</span>
+            <span class="k">if</span> <span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">client</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s2">"client"</span> <span class="ow">in</span> <span class="n">requirements</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">SetupError</span><span class="p">(</span><span class="s2">"Client has not been initialised"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">document</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s2">"document"</span> <span class="ow">in</span> <span class="n">requirements</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">SetupError</span><span class="p">(</span><span class="s2">"Document has not been connected"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">sheet</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="s2">"sheet"</span> <span class="ow">in</span> <span class="n">requirements</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">SetupError</span><span class="p">(</span><span class="s2">"Sheet within document has not been connected"</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">func</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+
         <span class="k">return</span> <span class="n">wrapper</span>
+
     <span class="k">return</span> <span class="n">decorator</span>
+
 
 <div class="viewcode-block" id="Spreadclient">
 <a class="viewcode-back" href="../../reference.html#GSpreadPlus.gspreadplus.Spreadclient">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">Spreadclient</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;The base GSpreadPlus Client to interact with Google Sheets&quot;&quot;&quot;</span>
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">credentials</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span><span class="nb">str</span><span class="p">]):</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">credentials</span><span class="p">,</span><span class="nb">str</span><span class="p">):</span>     <span class="c1"># Name of Credentials File (.json)</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">client</span> <span class="o">=</span> <span class="n">gspread</span><span class="o">.</span><span class="n">service_account</span><span class="p">(</span><span class="n">filename</span> <span class="o">=</span> <span class="n">credentials</span><span class="p">)</span>
-        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">credentials</span><span class="p">,</span><span class="nb">dict</span><span class="p">):</span>  <span class="c1"># Dictionary of Credentials</span>
+<span class="w">    </span><span class="sd">"""The base GSpreadPlus Client to interact with Google Sheets"""</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">credentials</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]):</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">credentials</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>  <span class="c1"># Name of Credentials File (.json)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">client</span> <span class="o">=</span> <span class="n">gspread</span><span class="o">.</span><span class="n">service_account</span><span class="p">(</span><span class="n">filename</span><span class="o">=</span><span class="n">credentials</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">credentials</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>  <span class="c1"># Dictionary of Credentials</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">client</span> <span class="o">=</span> <span class="n">gspread</span><span class="o">.</span><span class="n">service_account_from_dict</span><span class="p">(</span><span class="n">credentials</span><span class="p">)</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">client</span> <span class="o">=</span> <span class="kc">None</span>
-            <span class="k">raise</span> <span class="n">SetupError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Invalid Credentials of type &#39;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">credentials</span><span class="p">)</span><span class="si">}</span><span class="s2">&#39;&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">SetupError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Invalid Credentials of type '</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">credentials</span><span class="p">)</span><span class="si">}</span><span class="s2">'"</span><span class="p">)</span>
 
-        <span class="bp">self</span><span class="o">.</span><span class="n">document</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">gspread</span><span class="o">.</span><span class="n">models</span><span class="o">.</span><span class="n">Spreadsheet</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">sheet</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">gspread</span><span class="o">.</span><span class="n">models</span><span class="o">.</span><span class="n">Worksheet</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">document</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">gspread</span><span class="o">.</span><span class="n">Spreadsheet</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sheet</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">gspread</span><span class="o">.</span><span class="n">Worksheet</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]]]</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">verlisted</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]]]</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">blocklisted</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]]]]]</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">commits</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">gspread</span><span class="o">.</span><span class="n">models</span><span class="o">.</span><span class="n">Cell</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">orientation</span><span class="p">:</span> <span class="n">SheetOrientation</span> <span class="o">=</span> <span class="s1">&#39;vertical&#39;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">blocklisted</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]]]]</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">commits</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">gspread</span><span class="o">.</span><span class="n">Cell</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">orientation</span><span class="p">:</span> <span class="n">SheetOrientation</span> <span class="o">=</span> <span class="s2">"vertical"</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">header_depth</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">block_width</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
 
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">verlisted</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]]]:</span>
+<span class="w">        </span><span class="sd">"""Column-wise view of `listed`, built only when asked for"""</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">listed</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="p">[</span><span class="nb">list</span><span class="p">(</span><span class="n">col</span><span class="p">)</span> <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">)]</span>
 
 <div class="viewcode-block" id="Spreadclient.connect_document">
 <a class="viewcode-back" href="../../reference.html#GSpreadPlus.gspreadplus.Spreadclient.connect_document">[docs]</a>
-    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s1">&#39;client&#39;</span><span class="p">)</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">connect_document</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">identifier</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Connect to a Google Sheets Document by key, name or url&quot;&quot;&quot;</span>
-        <span class="n">methods</span> <span class="o">=</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">client</span><span class="o">.</span><span class="n">open_by_key</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">client</span><span class="o">.</span><span class="n">open</span><span class="p">,</span><span class="bp">self</span><span class="o">.</span><span class="n">client</span><span class="o">.</span><span class="n">open_by_url</span><span class="p">]</span>
+    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s2">"client"</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">connect_document</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">identifier</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Connect to a Google Sheets Document by key, name or url"""</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">commits</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">refresh_sheet</span><span class="p">()</span>  <span class="c1"># write pending changes before leaving the sheet</span>
+
+        <span class="k">if</span> <span class="n">identifier</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"http://"</span><span class="p">,</span> <span class="s2">"https://"</span><span class="p">)):</span>
+            <span class="n">methods</span> <span class="o">=</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">client</span><span class="o">.</span><span class="n">open_by_url</span><span class="p">]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">methods</span> <span class="o">=</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">client</span><span class="o">.</span><span class="n">open_by_key</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">client</span><span class="o">.</span><span class="n">open</span><span class="p">]</span>
         <span class="k">for</span> <span class="n">method</span> <span class="ow">in</span> <span class="n">methods</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">document</span> <span class="o">=</span> <span class="n">method</span><span class="p">(</span><span class="n">identifier</span><span class="p">)</span>
-            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">document</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">document</span> <span class="o">=</span> <span class="n">method</span><span class="p">(</span><span class="n">identifier</span><span class="p">)</span>
                 <span class="k">break</span>
+            <span class="k">except</span> <span class="n">gspread</span><span class="o">.</span><span class="n">SpreadsheetNotFound</span><span class="p">:</span>
+                <span class="k">continue</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">IdentificationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;Document identifier &lt;</span><span class="si">{</span><span class="n">identifier</span><span class="si">}</span><span class="s2">&gt; did not fit one of the formats (key,name,url)&quot;</span>
+                <span class="sa">f</span><span class="s2">"Document &lt;</span><span class="si">{</span><span class="n">identifier</span><span class="si">}</span><span class="s2">&gt; not found by key, name or url"</span>
             <span class="p">)</span>
 
-        <span class="bp">self</span><span class="o">.</span><span class="n">listed</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">verlisted</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">blocklisted</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">document</span> <span class="o">=</span> <span class="n">document</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">sheet</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">commits</span> <span class="o">=</span> <span class="p">[]</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">orientation</span> <span class="o">=</span> <span class="s1">&#39;vertical&#39;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">listed</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">blocklisted</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">orientation</span> <span class="o">=</span> <span class="s2">"vertical"</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">header_depth</span> <span class="o">=</span> <span class="mi">0</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">block_width</span> <span class="o">=</span> <span class="mi">0</span></div>
 
 
 <div class="viewcode-block" id="Spreadclient.connect_sheet">
 <a class="viewcode-back" href="../../reference.html#GSpreadPlus.gspreadplus.Spreadclient.connect_sheet">[docs]</a>
-    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s1">&#39;client&#39;</span><span class="p">,</span><span class="s1">&#39;document&#39;</span><span class="p">)</span>
+    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s2">"client"</span><span class="p">,</span> <span class="s2">"document"</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">connect_sheet</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span> <span class="n">identifier</span><span class="p">:</span> <span class="nb">str</span><span class="o">=</span><span class="s2">&quot;Sheet1&quot;</span><span class="p">,</span>
-        <span class="n">orientation</span><span class="p">:</span> <span class="nb">str</span><span class="o">=</span><span class="s1">&#39;vertical&#39;</span><span class="p">,</span>
-        <span class="n">header_depth</span><span class="p">:</span> <span class="nb">int</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
-        <span class="n">block_width</span><span class="p">:</span> <span class="nb">int</span><span class="o">=</span><span class="mi">0</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">identifier</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span> <span class="o">=</span> <span class="s2">"Sheet1"</span><span class="p">,</span>
+        <span class="n">orientation</span><span class="p">:</span> <span class="n">SheetOrientation</span> <span class="o">=</span> <span class="s2">"vertical"</span><span class="p">,</span>
+        <span class="n">header_depth</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
+        <span class="n">block_width</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Connect to sheet within the connected document by name or index&quot;&quot;&quot;</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">identifier</span><span class="p">,</span><span class="nb">str</span><span class="p">):</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">sheet</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">document</span><span class="o">.</span><span class="n">worksheet</span><span class="p">(</span><span class="n">identifier</span><span class="p">)</span>
-            <span class="n">identifier</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;Name &#39;</span><span class="si">{</span><span class="n">identifier</span><span class="si">}</span><span class="s2">&#39;&quot;</span>
-        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">identifier</span><span class="p">,</span><span class="nb">int</span><span class="p">):</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">sheet</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">document</span><span class="o">.</span><span class="n">get_worksheet</span><span class="p">(</span><span class="n">identifier</span><span class="p">)</span>
-            <span class="n">identifier</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;Index &lt; </span><span class="si">{</span><span class="n">identifier</span><span class="si">}</span><span class="s2"> &gt;&quot;</span>
+<span class="w">        </span><span class="sd">"""Connect to sheet within the connected document by name or index"""</span>
+        <span class="k">if</span> <span class="n">orientation</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"vertical"</span><span class="p">,</span> <span class="s2">"horizontal"</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"orientation &lt;</span><span class="si">{</span><span class="n">orientation</span><span class="si">}</span><span class="s2">&gt; must be 'vertical' or 'horizontal'"</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">header_depth</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">or</span> <span class="n">header_depth</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"header_depth &lt;</span><span class="si">{</span><span class="n">header_depth</span><span class="si">}</span><span class="s2">&gt; must be a positive integer"</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">block_width</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span> <span class="ow">or</span> <span class="n">block_width</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"block_width &lt;</span><span class="si">{</span><span class="n">block_width</span><span class="si">}</span><span class="s2">&gt; must be 0 or a positive integer"</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">identifier</span><span class="p">,</span> <span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Invalid sheet identifier of type '</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">identifier</span><span class="p">)</span><span class="si">}</span><span class="s2">'"</span><span class="p">)</span>
 
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">commits</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">refresh_sheet</span><span class="p">()</span>  <span class="c1"># pending cells belong to the OLD sheet</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">identifier</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+                <span class="n">sheet</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">document</span><span class="o">.</span><span class="n">worksheet</span><span class="p">(</span><span class="n">identifier</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">sheet</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">document</span><span class="o">.</span><span class="n">get_worksheet</span><span class="p">(</span><span class="n">identifier</span><span class="p">)</span>
+        <span class="k">except</span> <span class="n">gspread</span><span class="o">.</span><span class="n">WorksheetNotFound</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">IdentificationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Sheet &lt;</span><span class="si">{</span><span class="n">identifier</span><span class="si">}</span><span class="s2">&gt; not found"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">e</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">sheet</span> <span class="o">=</span> <span class="n">sheet</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">orientation</span> <span class="o">=</span> <span class="n">orientation</span>
-        <span class="k">assert</span> <span class="bp">self</span><span class="o">.</span><span class="n">orientation</span> <span class="ow">in</span> <span class="p">[</span><span class="s1">&#39;vertical&#39;</span><span class="p">,</span><span class="s1">&#39;horizontal&#39;</span><span class="p">],</span> <span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;orientation &lt;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">orientation</span><span class="si">}</span><span class="s2">&gt; not supported, either &#39;vertical&#39; or &#39;horizontal&#39;&quot;</span>
-        <span class="p">)</span>
-
         <span class="bp">self</span><span class="o">.</span><span class="n">header_depth</span> <span class="o">=</span> <span class="n">header_depth</span>
-        <span class="k">assert</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">header_depth</span><span class="p">,</span><span class="nb">int</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">header_depth</span><span class="o">&gt;</span><span class="mi">0</span><span class="p">,</span> <span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;header_depth &lt;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">header_depth</span><span class="si">}</span><span class="s2">&gt; must be a positive integer&quot;</span>
-        <span class="p">)</span>
-
         <span class="bp">self</span><span class="o">.</span><span class="n">block_width</span> <span class="o">=</span> <span class="n">block_width</span>
-        <span class="k">assert</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">block_width</span><span class="p">,</span><span class="nb">int</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">block_width</span><span class="o">&gt;=</span><span class="mi">0</span><span class="p">,</span> <span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;block_width &lt;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">block_width</span><span class="si">}</span><span class="s2">&gt; must be a positive integer or 0 to disable&quot;</span>
-        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">refresh_sheet</span><span class="p">()</span></div>
 
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">sheet</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">IdentificationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Sheet with the </span><span class="si">{</span><span class="n">identifier</span><span class="si">}</span><span class="s2"> Not Found&quot;</span><span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="c1"># Intialize listed on sheet connection</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">refresh_sheet</span><span class="p">()</span></div>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_flush</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Send all pending cells in one request, growing the grid if needed"""</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">commits</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="n">extra_rows</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">row</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">commits</span><span class="p">)</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">sheet</span><span class="o">.</span><span class="n">row_count</span>
+        <span class="n">extra_cols</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">col</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">commits</span><span class="p">)</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">sheet</span><span class="o">.</span><span class="n">col_count</span>
+        <span class="k">if</span> <span class="n">extra_rows</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">sheet</span><span class="o">.</span><span class="n">add_rows</span><span class="p">(</span><span class="n">extra_rows</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">extra_cols</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">sheet</span><span class="o">.</span><span class="n">add_cols</span><span class="p">(</span><span class="n">extra_cols</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sheet</span><span class="o">.</span><span class="n">update_cells</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">commits</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">commits</span> <span class="o">=</span> <span class="p">[]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_fetch</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sheet</span><span class="o">.</span><span class="n">get_all_values</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">listed</span> <span class="o">=</span> <span class="p">[]</span> <span class="k">if</span> <span class="n">values</span> <span class="o">==</span> <span class="p">[[]]</span> <span class="k">else</span> <span class="n">values</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_queue</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cells</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="n">Any</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">gspread</span><span class="o">.</span><span class="n">Cell</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Queue (row, col, value) triples (1-based) and mirror them in the cache"""</span>
+        <span class="n">added</span> <span class="o">=</span> <span class="p">[</span><span class="n">gspread</span><span class="o">.</span><span class="n">Cell</span><span class="p">(</span><span class="n">row</span><span class="o">=</span><span class="n">r</span><span class="p">,</span> <span class="n">col</span><span class="o">=</span><span class="n">c</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span><span class="p">,</span> <span class="n">c</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">cells</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">commits</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">added</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">r</span><span class="p">,</span> <span class="n">c</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">cells</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">v</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># the API leaves such cells untouched</span>
+                <span class="k">continue</span>
+            <span class="n">width</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">listed</span> <span class="k">else</span> <span class="mi">0</span><span class="p">)</span>
+            <span class="k">while</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">r</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="o">.</span><span class="n">append</span><span class="p">([</span><span class="s2">""</span><span class="p">]</span> <span class="o">*</span> <span class="n">width</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">:</span>
+                <span class="n">row</span><span class="o">.</span><span class="n">extend</span><span class="p">([</span><span class="s2">""</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="n">width</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">row</span><span class="p">)))</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">[</span><span class="n">r</span> <span class="o">-</span> <span class="mi">1</span><span class="p">][</span><span class="n">c</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="nb">str</span><span class="p">(</span><span class="n">v</span><span class="p">)</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">v</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">v</span><span class="p">)</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">added</span>
 
 <div class="viewcode-block" id="Spreadclient.refresh_sheet">
 <a class="viewcode-back" href="../../reference.html#GSpreadPlus.gspreadplus.Spreadclient.refresh_sheet">[docs]</a>
-    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s1">&#39;*&#39;</span><span class="p">)</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">refresh_sheet</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Update local cache of changes and fetch latest data from sheet&quot;&quot;&quot;</span>
-        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">commits</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">sheet</span><span class="o">.</span><span class="n">update_cells</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">commits</span><span class="p">)</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">commits</span> <span class="o">=</span> <span class="p">[]</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">listed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sheet</span><span class="o">.</span><span class="n">get_all_values</span><span class="p">()</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">verlisted</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">zip</span><span class="p">(</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">)))</span></div>
+    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s2">"*"</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">refresh_sheet</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Push pending changes and fetch the latest data from the sheet"""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_flush</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_fetch</span><span class="p">()</span></div>
 
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_column_index</span><span class="p">(</span><span class="n">column</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">column</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">column</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">column</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">column</span><span class="o">.</span><span class="n">isascii</span><span class="p">()</span> <span class="ow">and</span> <span class="n">column</span><span class="o">.</span><span class="n">isalpha</span><span class="p">():</span>
+            <span class="k">return</span> <span class="n">gspread</span><span class="o">.</span><span class="n">utils</span><span class="o">.</span><span class="n">a1_to_rowcol</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">column</span><span class="si">}</span><span class="s2">1"</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="mi">1</span>
+        <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Invalid Column identifier &lt;</span><span class="si">{</span><span class="n">column</span><span class="si">!r}</span><span class="s2">&gt;"</span><span class="p">)</span>
 
 <div class="viewcode-block" id="Spreadclient.get_row_by_column">
 <a class="viewcode-back" href="../../reference.html#GSpreadPlus.gspreadplus.Spreadclient.get_row_by_column">[docs]</a>
-    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s1">&#39;*&#39;</span><span class="p">)</span>
+    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s2">"*"</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">get_row_by_column</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span><span class="p">,</span> <span class="n">column</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">refresh</span><span class="p">:</span> <span class="nb">bool</span><span class="o">=</span><span class="kc">False</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Get the first row that matches the value in the specified column&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span><span class="p">,</span> <span class="n">column</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="n">refresh</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">"""Get the first row that matches the value in the specified column"""</span>
         <span class="k">if</span> <span class="n">refresh</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">refresh_sheet</span><span class="p">()</span>
-        <span class="c1"># Pythonic Indexing</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">column</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">column</span><span class="o">.</span><span class="n">isalpha</span><span class="p">():</span>
-            <span class="n">index</span> <span class="o">=</span> <span class="n">gspread</span><span class="o">.</span><span class="n">utils</span><span class="o">.</span><span class="n">a1_to_rowcol</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">column</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span><span class="si">}</span><span class="s2">1&quot;</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="mi">1</span>
-        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">column</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
-            <span class="n">index</span> <span class="o">=</span> <span class="n">column</span>
-        <span class="k">else</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Invalid Column identifier of type &#39;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">column</span><span class="p">)</span><span class="si">}</span><span class="s2">&#39;&quot;</span><span class="p">)</span>
-        <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="o">==</span> <span class="n">value</span><span class="p">:</span>
-                <span class="k">return</span> <span class="n">row</span>
-        <span class="k">return</span> <span class="kc">None</span></div>
+        <span class="n">index</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_column_index</span><span class="p">(</span><span class="n">column</span><span class="p">)</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>  <span class="c1"># the sheet returns every cell as a string</span>
+        <span class="k">return</span> <span class="nb">next</span><span class="p">((</span><span class="n">row</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">listed</span> <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="o">==</span> <span class="n">value</span><span class="p">),</span> <span class="kc">None</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="Spreadclient.get_rows_by_func">
 <a class="viewcode-back" href="../../reference.html#GSpreadPlus.gspreadplus.Spreadclient.get_rows_by_func">[docs]</a>
-    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s1">&#39;*&#39;</span><span class="p">)</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">get_rows_by_func</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">function</span><span class="p">:</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">refresh</span><span class="p">:</span> <span class="nb">bool</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Get all rows that match the condition specified in the function&quot;&quot;&quot;</span>
+    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s2">"*"</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_rows_by_func</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">function</span><span class="p">:</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">refresh</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Get all rows that match the condition specified in the function"""</span>
         <span class="k">if</span> <span class="n">refresh</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">refresh_sheet</span><span class="p">()</span>
-        <span class="n">match</span> <span class="o">=</span> <span class="p">[]</span>
-        <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">function</span><span class="p">(</span><span class="n">row</span><span class="p">):</span>
-                <span class="k">match</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">match</span></div>
+        <span class="k">return</span> <span class="p">[</span><span class="n">row</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">listed</span> <span class="k">if</span> <span class="n">function</span><span class="p">(</span><span class="n">row</span><span class="p">)]</span></div>
 
 
 <div class="viewcode-block" id="Spreadclient.get_column_by_row">
 <a class="viewcode-back" href="../../reference.html#GSpreadPlus.gspreadplus.Spreadclient.get_column_by_row">[docs]</a>
-    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s1">&#39;*&#39;</span><span class="p">)</span>
+    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s2">"*"</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">get_column_by_row</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span><span class="p">,</span> <span class="n">row</span><span class="p">:</span> <span class="nb">int</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">refresh</span><span class="p">:</span> <span class="nb">bool</span><span class="o">=</span><span class="kc">False</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Get the first column that matches the value in the specified row&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span><span class="p">,</span> <span class="n">row</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="n">refresh</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">"""Get the first column that matches the value in the specified row"""</span>
         <span class="k">if</span> <span class="n">refresh</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">refresh_sheet</span><span class="p">()</span>
-        <span class="c1"># Pythonic Indexing</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
-            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Invalid row identifier of type &#39;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">row</span><span class="p">)</span><span class="si">}</span><span class="s2">&#39;&quot;</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">value</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">[</span><span class="n">row</span><span class="p">]:</span>
-            <span class="k">return</span> <span class="p">[</span><span class="n">_row</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">[</span><span class="n">row</span><span class="p">]</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">value</span><span class="p">)]</span> <span class="k">for</span> <span class="n">_row</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">]</span>
-        <span class="k">return</span> <span class="kc">None</span></div>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Invalid row identifier of type '</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">row</span><span class="p">)</span><span class="si">}</span><span class="s2">'"</span><span class="p">)</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">listed</span> <span class="ow">or</span> <span class="n">value</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">[</span><span class="n">row</span><span class="p">]:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="n">index</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">[</span><span class="n">row</span><span class="p">]</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">[</span><span class="n">r</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">]</span></div>
 
 
 <div class="viewcode-block" id="Spreadclient.get_dime_by_header">
 <a class="viewcode-back" href="../../reference.html#GSpreadPlus.gspreadplus.Spreadclient.get_dime_by_header">[docs]</a>
-    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s1">&#39;*&#39;</span><span class="p">)</span>
+    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s2">"*"</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">get_dime_by_header</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span><span class="p">,</span> <span class="n">header</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span><span class="p">,</span> <span class="n">refresh</span><span class="p">:</span> <span class="nb">bool</span><span class="o">=</span><span class="kc">False</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span><span class="p">,</span> <span class="n">header</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span><span class="p">,</span> <span class="n">refresh</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Get the first row/column that matches the value in the specified header&quot;&quot;&quot;</span>
-        <span class="k">if</span> <span class="n">refresh</span><span class="p">:</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">refresh_sheet</span><span class="p">()</span>
-        <span class="n">index</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_header_index</span><span class="p">(</span><span class="n">header</span><span class="p">)</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">orientation</span> <span class="o">==</span> <span class="s2">&quot;vertical&quot;</span><span class="p">:</span>
-            <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">:</span>
-                <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="o">==</span> <span class="n">value</span><span class="p">:</span>
-                    <span class="k">return</span> <span class="n">row</span>
-            <span class="k">return</span> <span class="kc">None</span>
-        <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">orientation</span> <span class="o">==</span> <span class="s2">&quot;horizontal&quot;</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">value</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">[</span><span class="n">row</span><span class="p">]:</span>
-                <span class="k">return</span> <span class="p">[</span><span class="n">_row</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">[</span><span class="n">row</span><span class="p">]</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">value</span><span class="p">)]</span> <span class="k">for</span> <span class="n">_row</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">]</span>
-            <span class="k">return</span> <span class="kc">None</span></div>
+<span class="w">        </span><span class="sd">"""Get the first row/column that matches the value in the specified header"""</span>
+        <span class="n">index</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_header_index</span><span class="p">(</span><span class="n">header</span><span class="p">,</span> <span class="n">refresh</span><span class="o">=</span><span class="n">refresh</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">orientation</span> <span class="o">==</span> <span class="s2">"vertical"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_row_by_column</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">index</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_column_by_row</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">index</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="Spreadclient.get_block_by_id">
 <a class="viewcode-back" href="../../reference.html#GSpreadPlus.gspreadplus.Spreadclient.get_block_by_id">[docs]</a>
-    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s1">&#39;*&#39;</span><span class="p">)</span>
+    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s2">"*"</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">get_block_by_id</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">identifier</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="n">Any</span><span class="p">]]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Get a block of data by its identifier&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Get a block of data by its identifier"""</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">block_width</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">SetupError</span><span class="p">(</span><span class="s2">&quot;Block Width is not set, cannot get block by ID&quot;</span><span class="p">)</span>
+            <span class="k">raise</span> <span class="n">SetupError</span><span class="p">(</span><span class="s2">"Block Width is not set, cannot get block by ID"</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">identifier</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-            <span class="n">headers</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">headers</span>
-            <span class="k">if</span> <span class="n">identifier</span> <span class="ow">in</span> <span class="n">headers</span><span class="p">:</span>
-                <span class="n">start_index</span> <span class="o">=</span> <span class="n">headers</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">identifier</span><span class="p">)</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">IdentificationError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">&quot;Block Identifier with name &#39;</span><span class="si">{</span><span class="n">identifier</span><span class="si">}</span><span class="s2">&#39;, depth &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">header_depth</span><span class="si">}</span><span class="s2">&#39; in &quot;</span>
-                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">orientation</span><span class="si">}</span><span class="s2"> orientation not found</span><span class="se">\n</span><span class="s2">Headers starting with: &quot;</span>
-                    <span class="sa">f</span><span class="s2">&quot;[</span><span class="si">{</span><span class="n">headers</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">,...&quot;</span>
-                <span class="p">)</span>
+            <span class="n">start</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_header_index</span><span class="p">(</span><span class="n">identifier</span><span class="p">)</span>
         <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">identifier</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
-            <span class="n">start_index</span> <span class="o">=</span> <span class="n">identifier</span>
+            <span class="n">start</span> <span class="o">=</span> <span class="n">identifier</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Invalid Block Identifier of type &#39;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">identifier</span><span class="p">)</span><span class="si">}</span><span class="s2">&#39;&quot;</span><span class="p">)</span>
-        <span class="n">end_index</span> <span class="o">=</span> <span class="n">start_index</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">block_width</span>
-        <span class="n">block</span> <span class="o">=</span> <span class="p">[]</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">orientation</span> <span class="o">==</span> <span class="s1">&#39;vertical&#39;</span><span class="p">:</span>
-            <span class="n">block</span> <span class="o">=</span> <span class="p">[</span><span class="n">row</span><span class="p">[</span><span class="n">start_index</span><span class="p">:</span><span class="n">end_index</span><span class="p">]</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">]</span>
-        <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">orientation</span> <span class="o">==</span> <span class="s1">&#39;horizontal&#39;</span><span class="p">:</span>
-            <span class="n">block</span> <span class="o">=</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">verlisted</span><span class="p">[</span><span class="n">i</span><span class="p">][</span><span class="n">start_index</span><span class="p">:</span><span class="n">end_index</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">verlisted</span><span class="p">))]</span>
-        <span class="k">return</span> <span class="n">block</span></div>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Invalid Block Identifier of type '</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">identifier</span><span class="p">)</span><span class="si">}</span><span class="s2">'"</span><span class="p">)</span>
+        <span class="n">end</span> <span class="o">=</span> <span class="n">start</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">block_width</span>
+        <span class="n">records</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">listed</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">orientation</span> <span class="o">==</span> <span class="s2">"vertical"</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">verlisted</span>
+        <span class="k">return</span> <span class="p">[</span><span class="n">record</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">end</span><span class="p">]</span> <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">records</span><span class="p">]</span></div>
 
 
 <div class="viewcode-block" id="Spreadclient.get_header_index">
 <a class="viewcode-back" href="../../reference.html#GSpreadPlus.gspreadplus.Spreadclient.get_header_index">[docs]</a>
-    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s1">&#39;*&#39;</span><span class="p">)</span>
+    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s2">"*"</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">get_header_index</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">header</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span><span class="p">,</span> <span class="n">refresh</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Get the index of the specified header&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Get the index of the specified header"""</span>
         <span class="k">if</span> <span class="n">refresh</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">refresh_sheet</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">header</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">headers</span><span class="p">:</span>
-            <span class="n">index</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">header</span><span class="p">)</span>
-        <span class="k">else</span><span class="p">:</span>
+        <span class="n">headers</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">headers</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">headers</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">header</span><span class="p">))</span>
+        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
             <span class="k">raise</span> <span class="n">IdentificationError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">&quot;Header with name &#39;</span><span class="si">{</span><span class="n">header</span><span class="si">}</span><span class="s2">&#39;, depth &#39;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">header_depth</span><span class="si">}</span><span class="s2">&#39; in </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">orientation</span><span class="si">}</span><span class="s2"> &quot;</span>
-                <span class="sa">f</span><span class="s2">&quot;orientation not found</span><span class="se">\n</span><span class="s2">Headers starting with: [</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">headers</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">,...&quot;</span>
-            <span class="p">)</span>
-        <span class="k">return</span> <span class="n">index</span> <span class="c1"># Pythonic Indexing</span></div>
+                <span class="sa">f</span><span class="s2">"Header '</span><span class="si">{</span><span class="n">header</span><span class="si">}</span><span class="s2">' not found at depth </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">header_depth</span><span class="si">}</span><span class="s2"> in "</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">orientation</span><span class="si">}</span><span class="s2"> orientation. Headers: </span><span class="si">{</span><span class="n">headers</span><span class="p">[:</span><span class="mi">5</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span></div>
 
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_place</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">records</span><span class="p">:</span> <span class="nb">list</span><span class="p">,</span> <span class="n">offset</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">start</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">along</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Turn records into (row, col, value). along='row' appends rows"""</span>
+        <span class="n">is_dict</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">records</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="nb">dict</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span>
+            <span class="nb">isinstance</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">!=</span> <span class="n">is_dict</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">,</span> <span class="nb">dict</span><span class="p">))</span>
+            <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span>
+        <span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="s2">"values must be all lists/tuples or all dicts"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">is_dict</span><span class="p">:</span>
+            <span class="n">needed</span> <span class="o">=</span> <span class="s2">"vertical"</span> <span class="k">if</span> <span class="n">along</span> <span class="o">==</span> <span class="s2">"row"</span> <span class="k">else</span> <span class="s2">"horizontal"</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">orientation</span> <span class="o">!=</span> <span class="n">needed</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">SetupError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"Appending a </span><span class="si">{</span><span class="n">along</span><span class="si">}</span><span class="s2"> by header needs </span><span class="si">{</span><span class="n">needed</span><span class="si">}</span><span class="s2"> orientation"</span>
+                <span class="p">)</span>
+            <span class="n">positions</span> <span class="o">=</span> <span class="p">{}</span>
+            <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">headers</span><span class="p">[</span><span class="n">offset</span><span class="p">:],</span> <span class="n">offset</span><span class="p">):</span>
+                <span class="n">positions</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">positions</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">SetupError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"No headers found (offset=</span><span class="si">{</span><span class="n">offset</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
+
+        <span class="n">cells</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">n</span><span class="p">,</span> <span class="n">record</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">records</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">is_dict</span><span class="p">:</span>
+                <span class="n">unknown</span> <span class="o">=</span> <span class="p">[</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">record</span> <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">positions</span><span class="p">]</span>
+                <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
+                    <span class="n">warnings</span><span class="o">.</span><span class="n">warn</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"Keys </span><span class="si">{</span><span class="n">unknown</span><span class="si">}</span><span class="s2"> not found in headers, skipped"</span><span class="p">,</span> <span class="n">stacklevel</span><span class="o">=</span><span class="mi">3</span>
+                    <span class="p">)</span>
+                <span class="n">pairs</span> <span class="o">=</span> <span class="p">[</span>
+                    <span class="p">(</span><span class="n">positions</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">)],</span> <span class="n">v</span><span class="p">)</span>
+                    <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">record</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                    <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="ow">in</span> <span class="n">positions</span>
+                <span class="p">]</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">pairs</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">enumerate</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">offset</span><span class="p">))</span>
+            <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">pairs</span><span class="p">:</span>
+                <span class="n">line</span> <span class="o">=</span> <span class="n">start</span> <span class="o">+</span> <span class="n">n</span> <span class="o">+</span> <span class="mi">1</span>
+                <span class="n">cells</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">line</span><span class="p">,</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">v</span><span class="p">)</span> <span class="k">if</span> <span class="n">along</span> <span class="o">==</span> <span class="s2">"row"</span> <span class="k">else</span> <span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">line</span><span class="p">,</span> <span class="n">v</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">cells</span>
 
 <div class="viewcode-block" id="Spreadclient.commit_new_row">
 <a class="viewcode-back" href="../../reference.html#GSpreadPlus.gspreadplus.Spreadclient.commit_new_row">[docs]</a>
-    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s1">&#39;*&#39;</span><span class="p">)</span>
+    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s2">"*"</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">commit_new_row</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span> <span class="n">values</span><span class="p">:</span> <span class="nb">list</span> <span class="o">|</span> <span class="nb">tuple</span> <span class="o">|</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">offset</span><span class="p">:</span> <span class="nb">int</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">refresh</span><span class="p">:</span> <span class="nb">bool</span><span class="o">=</span><span class="kc">True</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">gspread</span><span class="o">.</span><span class="n">cell</span><span class="o">.</span><span class="n">Cell</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">        Parameters:</span>
-<span class="sd">        - values</span>
-<span class="sd">            Either a list, tuple or dictonary</span>
-<span class="sd">            A list would be updated in the given order</span>
-<span class="sd">            A dict would be updated based on the header of the column that corresponds with each key</span>
-<span class="sd">        - offset</span>
-<span class="sd">            The number of columns to skip from the left before placing the data</span>
-<span class="sd">            For by headers method(dict), these columns will not be checked</span>
-<span class="sd">        - refresh</span>
-<span class="sd">            The nature of this method defaults this parameter to True</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">values</span><span class="p">:</span> <span class="nb">list</span> <span class="o">|</span> <span class="nb">tuple</span> <span class="o">|</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">offset</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="n">refresh</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">gspread</span><span class="o">.</span><span class="n">Cell</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Queue one new row and return the queued cells. It is written on the next</span>
+<span class="sd">        refresh_sheet(). `refresh=True` (default) first syncs with the live sheet;</span>
+<span class="sd">        use `refresh=False` when appending repeatedly to avoid extra requests.</span>
+<span class="sd">        `offset` is the number of columns to skip from the left.</span>
+<span class="sd">        """</span>
         <span class="k">if</span> <span class="n">refresh</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">refresh_sheet</span><span class="p">()</span>
-        <span class="n">new_row_no</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">)</span>
-        <span class="n">old_commits</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">commits</span><span class="o">.</span><span class="n">copy</span><span class="p">())</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">values</span><span class="p">,(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)):</span>
-            <span class="k">for</span> <span class="n">k</span><span class="p">,</span><span class="n">v</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">values</span><span class="p">):</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">commits</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">gspread</span><span class="o">.</span><span class="n">cell</span><span class="o">.</span><span class="n">Cell</span><span class="p">(</span><span class="n">row</span><span class="o">=</span><span class="n">new_row_no</span><span class="o">+</span><span class="mi">1</span><span class="p">,</span><span class="n">col</span><span class="o">=</span><span class="n">k</span><span class="o">+</span><span class="mi">1</span><span class="o">+</span><span class="n">offset</span><span class="p">,</span><span class="n">value</span><span class="o">=</span><span class="n">v</span><span class="p">))</span>
-        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">values</span><span class="p">,</span><span class="nb">dict</span><span class="p">):</span>
-            <span class="n">headers</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">headers</span>
-            <span class="k">assert</span> <span class="n">headers</span><span class="p">[</span><span class="n">offset</span><span class="p">:]</span><span class="o">!=</span><span class="p">[],</span> <span class="sa">f</span><span class="s1">&#39;Headers Row Empty (offset=</span><span class="si">{</span><span class="n">offset</span><span class="si">}</span><span class="s1">)&#39;</span>
-            <span class="k">for</span> <span class="n">k</span><span class="p">,</span><span class="n">v</span> <span class="ow">in</span> <span class="n">values</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-                <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">headers</span><span class="p">[</span><span class="n">offset</span><span class="p">:]:</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">commits</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-                        <span class="n">gspread</span><span class="o">.</span><span class="n">cell</span><span class="o">.</span><span class="n">Cell</span><span class="p">(</span><span class="n">row</span><span class="o">=</span><span class="n">new_row_no</span><span class="o">+</span><span class="mi">1</span><span class="p">,</span><span class="n">col</span><span class="o">=</span><span class="n">headers</span><span class="p">[</span><span class="n">offset</span><span class="p">:]</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">k</span><span class="p">)</span><span class="o">+</span><span class="mi">1</span><span class="p">,</span><span class="n">value</span><span class="o">=</span><span class="n">v</span><span class="p">)</span>
-                    <span class="p">)</span>
-                <span class="k">else</span><span class="p">:</span>
-                    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Dict key &lt;</span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2">&gt; could not be found in headers...skipping...&quot;</span><span class="p">)</span>
-        <span class="k">return</span> <span class="p">[</span><span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="p">[</span>
-            <span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">commits</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">commits</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="n">x</span><span class="p">)</span><span class="o">&gt;</span><span class="mi">1</span>
-        <span class="p">]</span> <span class="k">if</span> <span class="n">x</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">old_commits</span><span class="p">]</span></div>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_place</span><span class="p">([</span><span class="n">values</span><span class="p">],</span> <span class="n">offset</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">),</span> <span class="s2">"row"</span><span class="p">))</span></div>
 
 
 <div class="viewcode-block" id="Spreadclient.commit_new_multiple_rows">
 <a class="viewcode-back" href="../../reference.html#GSpreadPlus.gspreadplus.Spreadclient.commit_new_multiple_rows">[docs]</a>
-    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s1">&#39;*&#39;</span><span class="p">)</span>
+    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s2">"*"</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">commit_new_multiple_rows</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span> <span class="n">values</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">],</span> <span class="n">offset</span><span class="p">:</span> <span class="nb">int</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">refresh</span><span class="p">:</span> <span class="nb">bool</span><span class="o">=</span><span class="kc">True</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">gspread</span><span class="o">.</span><span class="n">cell</span><span class="o">.</span><span class="n">Cell</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">        Parameters:</span>
-<span class="sd">        - values</span>
-<span class="sd">            A list of either a list, tuple or dictonary</span>
-<span class="sd">            A list would be updated in the given order</span>
-<span class="sd">            A dict would be updated based on the header of the column that corresponds with each key</span>
-<span class="sd">        - offset</span>
-<span class="sd">            The number of columns to skip from the left before placing the data</span>
-<span class="sd">            For by headers method(dict), these columns will not be checked</span>
-<span class="sd">        - refresh</span>
-<span class="sd">            The nature of this method defaults this parameter to True</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">values</span><span class="p">:</span> <span class="nb">list</span><span class="p">,</span> <span class="n">offset</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="n">refresh</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">gspread</span><span class="o">.</span><span class="n">Cell</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Queue several rows and return the queued cells. With `refresh=True`</span>
+<span class="sd">        (default) they are written immediately.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">values</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">[]</span>
         <span class="k">if</span> <span class="n">refresh</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">refresh_sheet</span><span class="p">()</span>
-        <span class="n">new_row_no</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">)</span>
-        <span class="n">old_commits</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">commits</span><span class="o">.</span><span class="n">copy</span><span class="p">())</span>
-        <span class="n">internal_offset</span> <span class="o">=</span> <span class="mi">0</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="mi">0</span><span class="p">],(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)):</span>
-            <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">values</span><span class="p">:</span>
-                <span class="k">for</span> <span class="n">k</span><span class="p">,</span><span class="n">v</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">item</span><span class="p">):</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">commits</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-                        <span class="n">gspread</span><span class="o">.</span><span class="n">cell</span><span class="o">.</span><span class="n">Cell</span><span class="p">(</span><span class="n">row</span><span class="o">=</span><span class="n">new_row_no</span><span class="o">+</span><span class="n">internal_offset</span><span class="o">+</span><span class="mi">1</span><span class="p">,</span><span class="n">col</span><span class="o">=</span><span class="n">k</span><span class="o">+</span><span class="mi">1</span><span class="o">+</span><span class="n">offset</span><span class="p">,</span><span class="n">value</span><span class="o">=</span><span class="n">v</span><span class="p">)</span>
-                    <span class="p">)</span>
-                <span class="n">internal_offset</span> <span class="o">+=</span> <span class="mi">1</span>
-        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">values</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span><span class="nb">dict</span><span class="p">):</span>
-            <span class="n">headers</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">headers</span>
-            <span class="k">assert</span> <span class="n">headers</span><span class="p">[</span><span class="n">offset</span><span class="p">:]</span><span class="o">!=</span><span class="p">[],</span> <span class="sa">f</span><span class="s1">&#39;Headers Row Empty (offset=</span><span class="si">{</span><span class="n">offset</span><span class="si">}</span><span class="s1">)&#39;</span>
-            <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">values</span><span class="p">:</span>
-                <span class="k">for</span> <span class="n">k</span><span class="p">,</span><span class="n">v</span> <span class="ow">in</span> <span class="n">item</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-                    <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">headers</span><span class="p">[</span><span class="n">offset</span><span class="p">:]:</span>
-                        <span class="bp">self</span><span class="o">.</span><span class="n">commits</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">gspread</span><span class="o">.</span><span class="n">cell</span><span class="o">.</span><span class="n">Cell</span><span class="p">(</span>
-                            <span class="n">row</span><span class="o">=</span><span class="n">new_row_no</span><span class="o">+</span><span class="n">internal_offset</span><span class="o">+</span><span class="mi">1</span><span class="p">,</span>
-                            <span class="n">col</span><span class="o">=</span><span class="n">headers</span><span class="p">[</span><span class="n">offset</span><span class="p">:]</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">k</span><span class="p">)</span><span class="o">+</span><span class="mi">1</span><span class="p">,</span>
-                            <span class="n">value</span><span class="o">=</span><span class="n">v</span>
-                        <span class="p">))</span>
-                    <span class="k">else</span><span class="p">:</span>
-                        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Dict key &lt;</span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2">&gt; could not be found in headers...skipping...&quot;</span><span class="p">)</span>
-                <span class="n">internal_offset</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="n">added</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_place</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">values</span><span class="p">),</span> <span class="n">offset</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">),</span> <span class="s2">"row"</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">refresh</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">refresh_sheet</span><span class="p">()</span>
-        <span class="n">relevant_commits</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">commits</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">commits</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="n">i</span><span class="p">)</span><span class="o">&gt;</span><span class="mi">1</span><span class="p">]</span>
-        <span class="k">return</span> <span class="p">[</span><span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">relevant_commits</span> <span class="k">if</span> <span class="n">x</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">old_commits</span><span class="p">]</span></div>
+        <span class="k">return</span> <span class="n">added</span></div>
 
 
 <div class="viewcode-block" id="Spreadclient.commit_new_column">
 <a class="viewcode-back" href="../../reference.html#GSpreadPlus.gspreadplus.Spreadclient.commit_new_column">[docs]</a>
-    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s1">&#39;*&#39;</span><span class="p">)</span>
+    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s2">"*"</span><span class="p">)</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">commit_new_column</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span> <span class="n">values</span><span class="p">:</span> <span class="nb">list</span> <span class="o">|</span> <span class="nb">tuple</span> <span class="o">|</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">offset</span><span class="p">:</span> <span class="nb">int</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">refresh</span><span class="p">:</span> <span class="nb">bool</span><span class="o">=</span><span class="kc">True</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">gspread</span><span class="o">.</span><span class="n">cell</span><span class="o">.</span><span class="n">Cell</span><span class="p">]:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;</span>
-<span class="sd">        Parameters:</span>
-<span class="sd">        - values</span>
-<span class="sd">            Either a list, tuple or dictonary</span>
-<span class="sd">            A list would be updated in the given order</span>
-<span class="sd">            A dict would be updated based on the header of the column that corresponds with each key</span>
-<span class="sd">        - offset</span>
-<span class="sd">            The number of columns to skip from the left before placing the data</span>
-<span class="sd">            For by headers method(dict), these columns will not be checked</span>
-<span class="sd">        - refresh</span>
-<span class="sd">            The nature of this method defaults this parameter to True</span>
-<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">values</span><span class="p">:</span> <span class="nb">list</span> <span class="o">|</span> <span class="nb">tuple</span> <span class="o">|</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">offset</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="n">refresh</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">gspread</span><span class="o">.</span><span class="n">Cell</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Queue one new column and return the queued cells.</span>
+<span class="sd">        `offset` is the number of rows to skip from the top.</span>
+<span class="sd">        """</span>
         <span class="k">if</span> <span class="n">refresh</span><span class="p">:</span>
             <span class="bp">self</span><span class="o">.</span><span class="n">refresh_sheet</span><span class="p">()</span>
-        <span class="n">new_col_no</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-        <span class="n">old_commits</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">commits</span><span class="o">.</span><span class="n">copy</span><span class="p">())</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">values</span><span class="p">,(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)):</span>
-            <span class="k">for</span> <span class="n">k</span><span class="p">,</span><span class="n">v</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">values</span><span class="p">):</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">commits</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-                    <span class="n">gspread</span><span class="o">.</span><span class="n">cell</span><span class="o">.</span><span class="n">Cell</span><span class="p">(</span><span class="n">row</span><span class="o">=</span><span class="n">k</span><span class="o">+</span><span class="mi">1</span><span class="o">+</span><span class="n">offset</span><span class="p">,</span><span class="n">col</span><span class="o">=</span><span class="n">new_col_no</span><span class="o">+</span><span class="mi">1</span><span class="p">,</span><span class="n">value</span><span class="o">=</span><span class="n">v</span><span class="p">)</span>
-                <span class="p">)</span>
-        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">values</span><span class="p">,</span><span class="nb">dict</span><span class="p">):</span>
-            <span class="n">headers</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">headers</span>
-            <span class="k">assert</span> <span class="n">headers</span><span class="p">[</span><span class="n">offset</span><span class="p">:]</span><span class="o">!=</span><span class="p">[],</span> <span class="sa">f</span><span class="s1">&#39;Headers Column Empty (offset=</span><span class="si">{</span><span class="n">offset</span><span class="si">}</span><span class="s1">)&#39;</span>
-            <span class="k">for</span> <span class="n">k</span><span class="p">,</span><span class="n">v</span> <span class="ow">in</span> <span class="n">values</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-                <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">headers</span><span class="p">[</span><span class="n">offset</span><span class="p">:]:</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">commits</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-                        <span class="n">gspread</span><span class="o">.</span><span class="n">cell</span><span class="o">.</span><span class="n">Cell</span><span class="p">(</span><span class="n">row</span><span class="o">=</span><span class="n">headers</span><span class="p">[</span><span class="n">offset</span><span class="p">:]</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">k</span><span class="p">)</span><span class="o">+</span><span class="mi">1</span><span class="p">,</span><span class="n">col</span><span class="o">=</span><span class="n">new_col_no</span><span class="o">+</span><span class="mi">1</span><span class="p">,</span><span class="n">value</span><span class="o">=</span><span class="n">v</span><span class="p">)</span>
-                    <span class="p">)</span>
-                <span class="k">else</span><span class="p">:</span>
-                    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Dict key &lt;</span><span class="si">{</span><span class="n">k</span><span class="si">}</span><span class="s2">&gt; could not be found in headers...skipping...&quot;</span><span class="p">)</span>
-        <span class="k">return</span> <span class="p">[</span><span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">commits</span><span class="p">)</span> <span class="k">if</span> <span class="n">x</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">old_commits</span><span class="p">]</span></div>
+        <span class="n">width</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">listed</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_place</span><span class="p">([</span><span class="n">values</span><span class="p">],</span> <span class="n">offset</span><span class="p">,</span> <span class="n">width</span><span class="p">,</span> <span class="s2">"column"</span><span class="p">))</span></div>
 
 
 <div class="viewcode-block" id="Spreadclient.update_horizontal_entry">
 <a class="viewcode-back" href="../../reference.html#GSpreadPlus.gspreadplus.Spreadclient.update_horizontal_entry">[docs]</a>
-    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s1">&#39;*&#39;</span><span class="p">)</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">update_horizontal_entry</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span><span class="n">Any</span><span class="p">],</span> <span class="n">primary_key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">refresh</span><span class="p">:</span> <span class="nb">bool</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Updates a row (in a vertical data) based on the primary key provided&quot;&quot;&quot;</span>
-        <span class="k">assert</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span><span class="nb">dict</span><span class="p">),</span> <span class="sa">f</span><span class="s2">&quot;data should be type &lt;&#39;dict&#39;&gt; not </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
-        <span class="n">active_row</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_row_by_column</span><span class="p">(</span>
-            <span class="n">data</span><span class="p">[</span><span class="n">primary_key</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_header_index</span><span class="p">(</span><span class="n">primary_key</span><span class="p">,</span><span class="n">refresh</span><span class="o">=</span><span class="n">refresh</span><span class="p">),</span> <span class="n">refresh</span><span class="o">=</span><span class="n">refresh</span>
-        <span class="p">)</span>
-        <span class="k">if</span> <span class="n">active_row</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="n">IdentificationError</span><span class="p">(</span><span class="sa">f</span><span class="s1">&#39;Primary Key (</span><span class="si">{</span><span class="n">primary_key</span><span class="si">}</span><span class="s1">) could not be identified/found&#39;</span><span class="p">)</span>
-        <span class="n">active_row_index</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">active_row</span><span class="p">)</span> <span class="c1"># Pythonic</span>
-        <span class="k">for</span> <span class="n">k</span><span class="p">,</span><span class="n">v</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-            <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">headers</span> <span class="ow">and</span> <span class="n">active_row</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">get_header_index</span><span class="p">(</span><span class="n">k</span><span class="p">,</span><span class="n">refresh</span><span class="o">=</span><span class="n">refresh</span><span class="p">)]</span><span class="o">!=</span><span class="n">v</span><span class="p">:</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">commits</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">gspread</span><span class="o">.</span><span class="n">cell</span><span class="o">.</span><span class="n">Cell</span><span class="p">(</span>
-                    <span class="n">col</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">get_header_index</span><span class="p">(</span><span class="n">k</span><span class="p">,</span><span class="n">refresh</span><span class="o">=</span><span class="n">refresh</span><span class="p">)</span><span class="o">+</span><span class="mi">1</span><span class="p">,</span><span class="n">row</span><span class="o">=</span><span class="n">active_row_index</span><span class="o">+</span><span class="mi">1</span><span class="p">,</span><span class="n">value</span><span class="o">=</span><span class="n">v</span>
-                <span class="p">))</span></div>
+    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s2">"*"</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">update_horizontal_entry</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">primary_key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">refresh</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Queue updates to a row (in vertical data), found by its primary key"""</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"data should be a dict, not </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">orientation</span> <span class="o">!=</span> <span class="s2">"vertical"</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">SetupError</span><span class="p">(</span><span class="s2">"update_horizontal_entry needs vertical orientation"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">refresh</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">refresh_sheet</span><span class="p">()</span>
+        <span class="n">key_col</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_header_index</span><span class="p">(</span><span class="n">primary_key</span><span class="p">)</span>
+        <span class="n">key</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="n">primary_key</span><span class="p">])</span>
+        <span class="k">for</span> <span class="n">row_index</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">header_depth</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">)):</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">[</span><span class="n">row_index</span><span class="p">][</span><span class="n">key_col</span><span class="p">]</span> <span class="o">==</span> <span class="n">key</span><span class="p">:</span>
+                <span class="k">break</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">IdentificationError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"No row with </span><span class="si">{</span><span class="n">primary_key</span><span class="si">}</span><span class="s2"> = </span><span class="si">{</span><span class="n">key</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+
+        <span class="n">headers</span><span class="p">,</span> <span class="n">row</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">headers</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">[</span><span class="n">row_index</span><span class="p">]</span>
+        <span class="n">cells</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">data</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">)</span> <span class="ow">in</span> <span class="n">headers</span><span class="p">:</span>
+                <span class="n">col</span> <span class="o">=</span> <span class="n">headers</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">k</span><span class="p">))</span>
+                <span class="k">if</span> <span class="n">v</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">row</span><span class="p">[</span><span class="n">col</span><span class="p">]</span> <span class="o">!=</span> <span class="nb">str</span><span class="p">(</span><span class="n">v</span><span class="p">):</span>
+                    <span class="n">cells</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">row_index</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">col</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">v</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_queue</span><span class="p">(</span><span class="n">cells</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="Spreadclient.convert_notation">
 <a class="viewcode-back" href="../../reference.html#GSpreadPlus.gspreadplus.Spreadclient.convert_notation">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">convert_notation</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">tuple</span> <span class="o">|</span> <span class="nb">list</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Util to convert between A1 Notation and [row,col] Notation&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Util to convert between A1 Notation and [row,col] Notation"""</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">gspread</span><span class="o">.</span><span class="n">utils</span><span class="o">.</span><span class="n">a1_to_rowcol</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
         <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">):</span>
-            <span class="k">return</span> <span class="n">gspread</span><span class="o">.</span><span class="n">utils</span><span class="o">.</span><span class="n">rowcol_to_a1</span><span class="p">(</span><span class="n">value</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span><span class="n">value</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+            <span class="k">return</span> <span class="n">gspread</span><span class="o">.</span><span class="n">utils</span><span class="o">.</span><span class="n">rowcol_to_a1</span><span class="p">(</span><span class="n">value</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">value</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
         <span class="k">else</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Invalid Input &lt;</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">&gt; not A1 Notation or [row,col]&quot;</span><span class="p">)</span></div>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Invalid Input &lt;</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">&gt; not A1 Notation or [row,col]"</span><span class="p">)</span></div>
 
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_delete</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">items</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="n">dimension</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">items</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+            <span class="n">spans</span> <span class="o">=</span> <span class="p">[(</span><span class="n">items</span><span class="p">,</span> <span class="n">items</span><span class="p">)]</span>
+        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">items</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">items</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="n">spans</span> <span class="o">=</span> <span class="p">[</span><span class="n">items</span><span class="p">]</span>
+        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">items</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+            <span class="n">spans</span> <span class="o">=</span> <span class="p">[(</span><span class="n">i</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">set</span><span class="p">(</span><span class="n">items</span><span class="p">)]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
+                <span class="s2">"Expected an index, a (start, end) tuple or a list of indices"</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">start</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">end</span> <span class="o">&lt;</span> <span class="n">start</span> <span class="k">for</span> <span class="n">start</span><span class="p">,</span> <span class="n">end</span> <span class="ow">in</span> <span class="n">spans</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Invalid indices: </span><span class="si">{</span><span class="n">items</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_flush</span><span class="p">()</span>  <span class="c1"># pending cells must land before indices shift</span>
+        <span class="n">delete</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">sheet</span><span class="o">.</span><span class="n">delete_rows</span> <span class="k">if</span> <span class="n">dimension</span> <span class="o">==</span> <span class="s2">"ROWS"</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">sheet</span><span class="o">.</span><span class="n">delete_columns</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">spans</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="n">delete</span><span class="p">(</span><span class="n">spans</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">spans</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">spans</span><span class="p">:</span>
+            <span class="c1"># one atomic request, bottom-up so earlier indices stay valid</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">document</span><span class="o">.</span><span class="n">batch_update</span><span class="p">(</span>
+                <span class="p">{</span>
+                    <span class="s2">"requests"</span><span class="p">:</span> <span class="p">[</span>
+                        <span class="p">{</span>
+                            <span class="s2">"deleteDimension"</span><span class="p">:</span> <span class="p">{</span>
+                                <span class="s2">"range"</span><span class="p">:</span> <span class="p">{</span>
+                                    <span class="s2">"sheetId"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">sheet</span><span class="o">.</span><span class="n">id</span><span class="p">,</span>
+                                    <span class="s2">"dimension"</span><span class="p">:</span> <span class="n">dimension</span><span class="p">,</span>
+                                    <span class="s2">"startIndex"</span><span class="p">:</span> <span class="n">start</span><span class="p">,</span>
+                                    <span class="s2">"endIndex"</span><span class="p">:</span> <span class="n">end</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span>
+                                <span class="p">}</span>
+                            <span class="p">}</span>
+                        <span class="p">}</span>
+                        <span class="k">for</span> <span class="n">start</span><span class="p">,</span> <span class="n">end</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">spans</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+                    <span class="p">]</span>
+                <span class="p">}</span>
+            <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_fetch</span><span class="p">()</span>
 
 <div class="viewcode-block" id="Spreadclient.delete_rows">
 <a class="viewcode-back" href="../../reference.html#GSpreadPlus.gspreadplus.Spreadclient.delete_rows">[docs]</a>
-    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s1">&#39;*&#39;</span><span class="p">)</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">delete_rows</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rows</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span><span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Delete (not clear) a row(s) from the sheet&quot;&quot;&quot;</span>
-        <span class="c1"># Row uses Pythonic Indexing</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
-            <span class="n">rows</span> <span class="o">+=</span> <span class="mi">1</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">sheet</span><span class="o">.</span><span class="n">delete_rows</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span>
-        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">rows</span><span class="p">,(</span><span class="nb">list</span><span class="p">,</span><span class="nb">tuple</span><span class="p">)):</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">sheet</span><span class="o">.</span><span class="n">delete_rows</span><span class="p">(</span><span class="o">*</span><span class="n">rows</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">listed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sheet</span><span class="o">.</span><span class="n">get_all_values</span><span class="p">()</span></div>
+    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s2">"*"</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">delete_rows</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rows</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Delete rows (0-based): an index, an inclusive (start, end) tuple or a list"""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_delete</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="s2">"ROWS"</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="Spreadclient.delete_columns">
 <a class="viewcode-back" href="../../reference.html#GSpreadPlus.gspreadplus.Spreadclient.delete_columns">[docs]</a>
-    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s1">&#39;*&#39;</span><span class="p">)</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">delete_columns</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cols</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span><span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Delete (not clear) a column from the sheet&quot;&quot;&quot;</span>
-        <span class="c1"># Col uses Pythonic Indexing</span>
-        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">cols</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
-            <span class="n">cols</span> <span class="o">+=</span> <span class="mi">1</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">sheet</span><span class="o">.</span><span class="n">delete_columns</span><span class="p">(</span><span class="n">cols</span><span class="p">)</span>
-        <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">cols</span><span class="p">,(</span><span class="nb">list</span><span class="p">,</span><span class="nb">tuple</span><span class="p">)):</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">sheet</span><span class="o">.</span><span class="n">delete_columns</span><span class="p">(</span><span class="o">*</span><span class="n">cols</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">listed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sheet</span><span class="o">.</span><span class="n">get_all_values</span><span class="p">()</span></div>
+    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s2">"*"</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">delete_columns</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">cols</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Delete columns (0-based): an index, an inclusive (start, end) tuple or a list"""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_delete</span><span class="p">(</span><span class="n">cols</span><span class="p">,</span> <span class="s2">"COLUMNS"</span><span class="p">)</span></div>
 
 
     <span class="nd">@property</span>
-    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s1">&#39;*&#39;</span><span class="p">)</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">headers</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Get the headers considering orientation and header depth&quot;&quot;&quot;</span>
-        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">listed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">if</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;orientation&#39;</span><span class="p">)</span> <span class="o">==</span> <span class="s1">&#39;vertical&#39;</span><span class="p">:</span>
-                <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">header_depth</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
-            <span class="k">elif</span> <span class="nb">getattr</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="s1">&#39;orientation&#39;</span><span class="p">)</span> <span class="o">==</span> <span class="s1">&#39;horizontal&#39;</span><span class="p">:</span>
-                <span class="k">return</span> <span class="p">[</span><span class="n">i</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">header_depth</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">]</span></div>
+    <span class="nd">@requirements_exists</span><span class="p">(</span><span class="s2">"*"</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">headers</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Get the headers considering orientation and header depth"""</span>
+        <span class="n">depth</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">header_depth</span> <span class="o">-</span> <span class="mi">1</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">orientation</span> <span class="o">==</span> <span class="s2">"vertical"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">[</span><span class="n">depth</span><span class="p">]</span> <span class="k">if</span> <span class="n">depth</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">)</span> <span class="k">else</span> <span class="p">[]</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="p">[</span><span class="n">row</span><span class="p">[</span><span class="n">depth</span><span class="p">]</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">]</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">listed</span> <span class="ow">and</span> <span class="n">depth</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">listed</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+            <span class="k">else</span> <span class="p">[]</span>
+        <span class="p">)</span></div>
 
 </pre></div>
 
